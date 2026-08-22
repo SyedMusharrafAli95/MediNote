@@ -1,40 +1,68 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
+# MediNotes Pro
 
-## Getting Started
+An AI-powered consultation assistant for healthcare professionals. Doctors enter patient visit notes, and the app uses the OpenAI API to generate a visit summary, next steps, and a patient-friendly email draft — streamed in real time.
 
-First, run the development server:
+Built as a full-stack web app, containerized with Docker, and deployed serverlessly on AWS Lambda.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What it does
+
+1. **Capture consultation notes** — patient name, visit date, and free-text clinical notes
+2. **Generate AI output** — OpenAI produces three sections:
+   - Summary for the doctor's records
+   - Next steps for the doctor
+   - Draft email to the patient in plain language
+3. **Stream results live** — responses appear incrementally via Server-Sent Events (SSE)
+
+Authentication and subscription access are handled by [Clerk](https://clerk.com).
+
+## Architecture highlight
+
+The app is packaged as a **single Docker image** and deployed to **AWS Lambda** (container image package type):
+
+```
+GitHub (main) → GitHub Actions → Docker build → Amazon ECR → AWS Lambda
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Multi-stage Docker build:**
+- **Stage 1** — Build the Next.js frontend as a static export
+- **Stage 2** — Python 3.12 + FastAPI serves the API and static files, with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) for Lambda compatibility
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+This keeps frontend and backend in one deployable unit while staying serverless on AWS.
 
-[API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+## Tech stack
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) instead of React pages.
+| Layer | Technology |
+|-------|------------|
+| Frontend | Next.js, React, Tailwind CSS |
+| Backend | FastAPI, Uvicorn |
+| AI | OpenAI API (streaming chat completions) |
+| Auth | Clerk |
+| Container | Docker (multi-stage) |
+| Cloud | AWS ECR, AWS Lambda |
+| CI/CD | GitHub Actions |
 
-This project uses [`next/font`](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## CI/CD pipeline
 
-## Learn More
+On every push to the `main` branch, [`.github/workflows/aws.yml`](.github/workflows/aws.yml) automatically:
 
-To learn more about Next.js, take a look at the following resources:
+1. Checks out the code
+2. Authenticates with AWS
+3. Builds the Docker image (linux/amd64)
+4. Pushes the image to Amazon ECR (tagged with commit SHA and `latest`)
+5. Updates the Lambda function to use the new image
+6. Waits for the deployment to complete
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn-pages-router) - an interactive Next.js tutorial.
+No manual deploy steps are required after the initial AWS setup (ECR repository, Lambda function, and GitHub secrets).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project structure
 
-## Deploy on Vercel
+```
+medi_note/
+├── pages/              # Next.js frontend (landing + consultation form)
+├── api/server.py       # FastAPI backend + OpenAI integration
+├── Dockerfile          # Multi-stage build (Next.js + Python)
+├── requirements.txt    # Python dependencies
+└── .github/workflows/  # AWS deploy pipeline
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/pages/building-your-application/deploying) for more details.
